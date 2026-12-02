@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createConversationEngine } from "../src/engine/ConversationEngine";
+import { createConversationEngine, LANGUAGE_REMINDER } from "../src/engine/ConversationEngine";
 import { InMemoryCustomerIdentityRepository } from "../src/storage/memory/InMemoryCustomerIdentityRepository";
 import { InMemoryConversationStateRepository } from "../src/storage/memory/InMemoryConversationStateRepository";
 import { FakeTelegramTransport } from "./support/FakeTelegramTransport";
@@ -176,7 +176,7 @@ test("answers a plain text message using the LLM, with the system prompt and kno
 
   assert.equal(llmProvider.requests.length, 1);
   assert.equal(llmProvider.requests[0].systemPrompt, `${SYSTEM_PROMPT}\n\n${KNOWLEDGE_BASE}`);
-  assert.equal(llmProvider.requests[0].newUserMessage, "How much is almond flour?");
+  assert.equal(llmProvider.requests[0].newUserMessage, "How much is almond flour?" + LANGUAGE_REMINDER);
   assert.deepEqual(llmProvider.requests[0].historyTurns, []);
 
   assert.deepEqual(
@@ -343,7 +343,7 @@ test("conversation history accumulates and is passed to the next LLM call", asyn
     { role: "user", text: "First question" },
     { role: "assistant", text: "First reply." },
   ]);
-  assert.equal(llmProvider.requests[1].newUserMessage, "Second question");
+  assert.equal(llmProvider.requests[1].newUserMessage, "Second question" + LANGUAGE_REMINDER);
 });
 
 test("multiple text messages coalesced into one batch are joined into a single user message", async () => {
@@ -354,7 +354,7 @@ test("multiple text messages coalesced into one batch are joined into a single u
     textMessage("telegram:6", "m2", "Second part"),
   ]);
 
-  assert.equal(llmProvider.requests[0].newUserMessage, "First part\nSecond part");
+  assert.equal(llmProvider.requests[0].newUserMessage, "First part\nSecond part" + LANGUAGE_REMINDER);
 });
 
 test("when the LLM provider throws, the customer still gets a graceful reply, never silence", async () => {
@@ -764,7 +764,7 @@ test("a photo's caption is the customer's question -- it reaches the model as th
     }),
   ]);
 
-  assert.equal(llmProvider.requests[0].newUserMessage, "это у вас есть?");
+  assert.equal(llmProvider.requests[0].newUserMessage, "это у вас есть?" + LANGUAGE_REMINDER);
   assert.deepEqual(llmProvider.requests[0].attachments, [{ mimeType: "image/jpeg", dataBase64: "bytes-of-photo-abc" }]);
 });
 

@@ -189,3 +189,34 @@ test("schedulePeriodicHealthCheck logs nothing extra when the checks keep passin
     0
   );
 });
+
+test("an optional check that fails is logged as a warning and does not abort startup", async () => {
+  const { logger, entries } = fakeLogger();
+
+  await runStartupChecks(
+    [
+      { name: "primary", run: async () => {} },
+      {
+        name: "secondary",
+        optional: true,
+        run: async () => {
+          throw new Error("token expired");
+        },
+      },
+    ],
+    logger,
+  );
+
+  assert.ok(entries.some((e) => e.event === "startup.optional_check_failed"));
+});
+
+test("a required check still aborts startup even when an optional one also fails", async () => {
+  await assert.rejects(
+    () =>
+      runStartupChecks([
+        { name: "opt", optional: true, run: async () => { throw new Error("x"); } },
+        { name: "req", run: async () => { throw new Error("y"); } },
+      ]),
+    StartupValidationError,
+  );
+});

@@ -6,7 +6,7 @@ import { createTelegramWebhookHandler } from "../src/adapters/telegram/webhookRo
 import { MessageDebouncer } from "../src/engine/MessageDebouncer";
 import { InMemoryCustomerIdentityRepository } from "../src/storage/memory/InMemoryCustomerIdentityRepository";
 import { InMemoryConversationStateRepository } from "../src/storage/memory/InMemoryConversationStateRepository";
-import { createConversationEngine } from "../src/engine/ConversationEngine";
+import { createConversationEngine, LANGUAGE_REMINDER } from "../src/engine/ConversationEngine";
 import { TelegramMessageSender, parseTelegramChatId } from "../src/adapters/telegram/TelegramMessageSender";
 import { parseTelegramMessageId } from "../src/adapters/telegram/parseUpdate";
 import { FakeTelegramTransport } from "./support/FakeTelegramTransport";
@@ -468,7 +468,7 @@ test("a real photo-with-caption flows end-to-end: the largest rendering is fetch
     await settle();
 
     assert.ok(transport.calls.some((c) => c.method === "downloadFile" && c.fileId === "large-original"));
-    assert.equal(llmProvider.requests[0].newUserMessage, "это у вас есть?");
+    assert.equal(llmProvider.requests[0].newUserMessage, "это у вас есть?" + LANGUAGE_REMINDER);
     assert.equal(llmProvider.requests[0].attachments?.[0].mimeType, "image/jpeg");
 
     assertNoUnexpectedProcessingErrors(logEntries);

@@ -287,7 +287,7 @@ export function createConversationEngine(deps: ConversationEngineDependencies) {
     // With no text at all, the audio is the only language signal there is,
     // which is exactly what the prompt's "answer in the language they
     // spoke" rule needs in order to mean anything.
-    const modelUserMessage = hasText ? rawText : "";
+    const modelUserMessage = hasText ? `${rawText}${LANGUAGE_REMINDER}` : "";
 
     let state: Awaited<ReturnType<ConversationStateRepository["get"]>>;
     try {
@@ -577,6 +577,14 @@ const MEDIA_DESCRIPTIONS: Record<string, string> = {
   document: "файл",
   file: "файл",
 };
+
+/**
+ * Appended to the model's copy of the message only (history stores the raw
+ * text). Without it a Russian history pulls the model into Russian even
+ * when the new message is in English.
+ */
+export const LANGUAGE_REMINDER =
+  "\n\n[System note, not from the customer: reply in the language and script of the customer's message above, regardless of the language of earlier turns.]";
 
 /**
  * Stands in for the message text on a batch that has none -- a voice

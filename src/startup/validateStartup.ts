@@ -19,6 +19,12 @@ import { createLogger, type Logger } from "../observability/logger";
 export interface StartupCheck {
   name: string;
   run: () => Promise<void>;
+  /**
+   * A failure is logged as a warning and the process still starts. For a
+   * secondary channel (Instagram) whose expired token must not take the
+   * primary one (Telegram) down with it.
+   */
+  optional?: boolean;
 }
 
 export class StartupValidationError extends Error {
@@ -47,6 +53,10 @@ export async function runStartupChecks(checks: StartupCheck[], logger: Logger = 
       await check.run();
       logger.info("startup.check_passed", { check: check.name });
     } catch (error) {
+      if (check.optional) {
+        logger.warn("startup.optional_check_failed", { check: check.name, error: (error as Error).message });
+        continue;
+      }
       logger.error("startup.check_failed", { check: check.name, error: (error as Error).message });
       failures.push({ name: check.name, error: error as Error });
     }
@@ -173,6 +183,7 @@ export function telegramTokenCheck(transport: TelegramTransport): StartupCheck {
 export function instagramTokenCheck(transport: InstagramTransport): StartupCheck {
   return {
     name: "Instagram page access token is valid",
+    optional: true,
     run: async () => {
       try {
         await transport.getProfile();
