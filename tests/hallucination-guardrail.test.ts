@@ -89,6 +89,18 @@ test("does NOT verify a number the knowledge base itself marks as not quotable, 
   assert.deepEqual(result.unverifiedNumbers, ["25.000"]);
 });
 
+test("a phone number repeated in an order summary is not read as a price", () => {
+  const kb = "Миндальная мука: 150.000 сум.";
+
+  for (const phone of ["+998 93 379 12 34", "93 379-12-34", "(93) 379 12 34", "+998933791234"]) {
+    const result = checkForUnverifiedNumbers(`Телефон получателя: ${phone}`, kb);
+    assert.deepEqual(result.unverifiedNumbers, [], phone);
+  }
+
+  const withPrice = checkForUnverifiedNumbers("93 379 12 34, итого 980.000 сум", kb);
+  assert.deepEqual(withPrice.unverifiedNumbers, ["980.000"]);
+});
+
 test("catches multiple unverified numbers in one reply", () => {
   const kb = "Almond flour: 150.000 per kg.";
   const reply = "Almond flour is 150.000 per kg, and pistachio paste is 500.000 per kg.";

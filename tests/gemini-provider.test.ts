@@ -173,6 +173,28 @@ test("a 429 with no RetryInfo (a different rate-limit shape) falls back to the g
   assert.deepEqual(delays, [500]);
 });
 
+test("the last attempt goes to the fallback model when the primary keeps failing", async () => {
+  const { sleep } = recordingSleep();
+  const overloaded = () => errorResponse(503, "This model is currently experiencing high demand");
+  const { fetchImpl, requests } = fakeFetch([overloaded(), overloaded(), okGenerateResponse("ok")]);
+  const provider = new GeminiProvider({
+    apiKey: "FAKE_KEY",
+    model: "primary-model",
+    fallbackModel: "fallback-model",
+    fetchImpl,
+    sleep,
+    logger: fakeLogger().logger,
+  });
+
+  const result = await provider.generateReply({ systemPrompt: "sp", historyTurns: [], newUserMessage: "hi" });
+
+  assert.equal(result.text, "ok");
+  assert.deepEqual(
+    requests.map((request) => request.url.match(/models\/([^:]+):/)?.[1]),
+    ["primary-model", "primary-model", "fallback-model"]
+  );
+});
+
 test("does not retry a 400 (bad request) -- fails immediately", async () => {
   const { sleep } = recordingSleep();
   const { fetchImpl, requests } = fakeFetch([errorResponse(400, "Invalid argument")]);

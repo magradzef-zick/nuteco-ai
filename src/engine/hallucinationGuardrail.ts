@@ -127,6 +127,12 @@ export interface GuardrailResult {
  */
 const CURRENCY_AMOUNT_PATTERN = /(?<!\d)(\d{1,3}(?:[ \u00A0.,]\d{3})*)\s?(?:сум|сўм|so'm|som|sum)(?![a-zа-яё])/gi;
 
+/**
+ * Uzbek phone numbers. An order summary repeats the customer's own number,
+ * and "93 379" out of "93 379 12 34" reads as an unverified price.
+ */
+const PHONE_PATTERN = /(?<!\d)(?:\+?998[ \u00A0()-]*)?\(?\d{2}\)?[ \u00A0-]?\d{3}[ \u00A0-]?\d{2}[ \u00A0-]?\d{2}(?!\d)/g;
+
 /** Every number-like token in `text`, deduplicated, in first-seen order. */
 function extractNumberClaims(text: string): string[] {
   const found = new Set<string>();
@@ -253,7 +259,7 @@ export function checkForUnverifiedNumbers(
   reply: string,
   knowledgeBaseContext: string
 ): GuardrailResult {
-  const claims = extractNumberClaims(reply);
+  const claims = extractNumberClaims(reply.replace(PHONE_PATTERN, " "));
 
   const unverified = claims.filter((claim) => {
     const firstIndex = reply.indexOf(claim);

@@ -72,6 +72,8 @@ function isRetryableGeminiError(statusCode: number): boolean {
 export interface GeminiProviderOptions {
   apiKey: string;
   model: string;
+  /** Used for the last attempt only, when `model` keeps failing: an overload (503) or a quota is per model. */
+  fallbackModel?: string;
   /** Injectable for tests -- defaults to the global fetch. Never mocked in production. */
   fetchImpl?: typeof fetch;
   /** Injectable for tests -- defaults to a real setTimeout-based sleep. */
@@ -119,6 +121,7 @@ function realSleep(ms: number): Promise<void> {
 export class GeminiProvider implements LlmProvider {
   private readonly apiKey: string;
   private readonly model: string;
+  private readonly fallbackModel: string | undefined;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly baseUrl: string;
@@ -131,6 +134,7 @@ export class GeminiProvider implements LlmProvider {
   constructor(options: GeminiProviderOptions) {
     this.apiKey = options.apiKey;
     this.model = options.model;
+    this.fallbackModel = options.fallbackModel;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.sleep = options.sleep ?? realSleep;
     this.baseUrl = options.baseUrl ?? "https://generativelanguage.googleapis.com";
@@ -239,8 +243,9 @@ export class GeminiProvider implements LlmProvider {
     });
   }
 
-  private async attemptApiCall(method: string, body: unknown, _attemptNumber: number): Promise<AttemptResult<unknown>> {
-    const url = `${this.baseUrl}/v1beta/models/${this.model}:${method}?key=${this.apiKey}`;
+  private async attemptApiCall(method: string, body: unknown, attemptNumber: number): Promise<AttemptResult<unknown>> {
+    const model = attemptNumber === this.maxAttempts ? (this.fallbackModel ?? this.model) : this.model;
+    const url = `${this.baseUrl}/v1beta/models/${model}:${method}?key=${this.apiKey}`;
 
     let response: Response;
     try {
@@ -255,7 +260,7 @@ export class GeminiProvider implements LlmProvider {
           `than something wrong with the request itself -- it will be retried automatically.`,
         cause
       );
-      this.logger.error("gemini_api.error", { method, retryable: true, error: error.message });
+      this.logger.error("gemini_api.error", { method, model, retryable: true, error: error.message });
       return { outcome: "failure", failure: { error, retryable: true } };
     }
 
@@ -269,7 +274,7 @@ export class GeminiProvider implements LlmProvider {
     const retryable = isRetryableGeminiError(statusCode);
     const retryAfterMs = parseRetryDelayMs(errorBody);
 
-    this.logger.error("gemini_api.error", { method, statusCode, retryable, retryAfterMs, error: error.message });
+    this.logger.error("gemini_api.error", { method, model, statusCode, retryable, retryAfterMs, error: error.message });
 
     return { outcome: "failure", failure: { error, retryable, retryAfterMs } };
   }

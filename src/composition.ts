@@ -95,7 +95,13 @@ export function buildDependencies(config: AppConfig, logger: Logger = createLogg
   const identityRepository = new SqliteCustomerIdentityRepository(db);
   const conversationStateRepository = new SqliteConversationStateRepository(db);
   const debouncer = new MessageDebouncer({ persistedStore: new SqliteProcessedMessageStore(db) });
-  const llmProvider = new GeminiProvider({ apiKey: config.geminiApiKey, model: config.geminiModel, logger });
+  // The fallback has to accept thinkingBudget: 0, which several newer models reject.
+  const llmProvider = new GeminiProvider({
+    apiKey: config.geminiApiKey,
+    model: config.geminiModel,
+    fallbackModel: "gemini-3.5-flash",
+    logger,
+  });
   const now = () => Date.now();
 
   // Computed once, shared by both handlers below -- there is only ever one
